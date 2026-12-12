@@ -11,24 +11,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build niri-zoom binary
+      - name: Build niri-zoom binaries
         run: |
           docker run --name zoombuild rust:1-bookworm bash -c '
             set -e
             git clone --depth 1 https://github.com/Ahmedhossamdev/niri-zoom /src
             cd /src
             cargo build --release
-            cp target/release/niri-zoom /zoom'
-          docker cp zoombuild:/zoom ./niri-zoom
+            cp target/release/niri-zoomd /zoomd
+            cp target/release/niri-zoomctl /zoomctl'
+          docker cp zoombuild:/zoomd ./niri-zoomd
+          docker cp zoombuild:/zoomctl ./niri-zoomctl
           docker rm -f zoombuild
-          chmod +x ./niri-zoom
-          file ./niri-zoom
+          chmod +x ./niri-zoomd ./niri-zoomctl
+          file ./niri-zoomd ./niri-zoomctl
 
       - name: Refresh zoom-latest release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: zoom-latest
-          files: niri-zoom
+          files: |
+            niri-zoomd
+            niri-zoomctl
           make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

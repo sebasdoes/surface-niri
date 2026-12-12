@@ -1,16 +1,15 @@
 #!/bin/bash
 set -e
 source /root/.hermes/.env
-run=48970170343
+run="${1:?usage: watch-ci.sh <run_id>}"
 for i in $(seq 1 60); do
   status=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" \
     "https://api.github.com/repos/sebasdoes/surface-niri/actions/runs/$run" \
-    | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d["status"],d["conclusion"] or "-")')
-  set -- $status
-  if [ "$1" = "completed" ]; then
-    echo "CI_RUN_DONE status=$1 conclusion=$2"
+    | sed -n 's/.*"status": *"\([a-z_]*\)".*"conclusion": *\(null\|"[a-z_]*"\).*/\1 \2/p' | head -1)
+  if printf '%s' "$status" | grep -q "^completed"; then
+    echo "CI_RUN_DONE run=$run $status"
     exit 0
   fi
-  sleep 60
+  sleep 45
 done
-echo "CI_RUN_TIMEOUT still $status"
+echo "CI_RUN_TIMEOUT run=$run $status"

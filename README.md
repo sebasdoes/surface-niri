@@ -13,7 +13,8 @@ Design principles:
    pick Plasma at the greeter and fix things. Costs disk, buys resilience.
 3. **niri-zoom is an additive, independent layer** at `/usr/local/bin`
    (which is `/var/usrlocal` on Fedora Atomic: persistent, writable, untouched
-   by rebase or image update). The image never contains it. See below.
+   by rebase or image update). The image never contains it. Two binaries:
+   `niri-zoomd` (daemon doing the zooming) + `niri-zoomctl` (control CLI).
 
 ## Rebase onto this image
 
@@ -50,19 +51,25 @@ If the rolled-back deployment hangs, same alias trick with its own DM
 ## niri-zoom (independent layer)
 
 The built-in zoom PR (niri #3246) is not merged upstream yet. Until it is,
-CI builds the `niri-zoom` binary (Ahmedhossamdev/niri-zoom — Ctrl+scroll,
-1x–6x, follows cursor) and attaches it to this repo's GitHub releases
-(`zoom-latest`).
+CI builds the `niri-zoom` tool (Ahmedhossamdev/niri-zoom — Ctrl+scroll,
+1x–6x, follows cursor) and attaches both binaries to this repo's GitHub
+releases (`zoom-latest`). Upstream evolved into a daemon + control CLI.
 
-Install or update (one file, no privileges drama):
+Install or update (two files, no privileges drama):
 
 ```bash
-curl -fsSL -o /usr/local/bin/niri-zoom \
-  https://github.com/sebasdoes/surface-niri/releases/latest/download/niri-zoom
-chmod +x /usr/local/bin/niri-zoom
+curl -fsSL -o /usr/local/bin/niri-zoomd \
+  https://github.com/sebasdoes/surface-niri/releases/latest/download/niri-zoomd
+curl -fsSL -o /usr/local/bin/niri-zoomctl \
+  https://github.com/sebasdoes/surface-niri/releases/latest/download/niri-zoomctl
+chmod +x /usr/local/bin/niri-zoomd /usr/local/bin/niri-zoomctl
 ```
 
-Remove entirely: `rm /usr/local/bin/niri-zoom`.
+Run it: start `niri-zoomd` (e.g. from your Niri startup config via
+`spawn-at-startup "niri-zoomd"`), then use `niri-zoomctl` /
+Ctrl+scroll per its README.
+
+Remove entirely: `rm /usr/local/bin/niri-zoomd /usr/local/bin/niri-zoomctl`.
 It never affects boot; if it breaks, the screen just doesn't magnify.
 When Niri upstream merges zoom (track niri #1024), drop this tool and switch
 to the built-in `zoom`/`set-zoom-level` bindings.
