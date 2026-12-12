@@ -158,6 +158,12 @@ RUN mkdir -p /etc/dracut-slim.conf.d && \
 
 ### --- asserts + housekeeping ---
 
+## systemd-remount-fs tries to reconfigure the composefs overlay root from
+## fstab/kernel args; the kernel refuses ("overlay: No changes allowed in
+## reconfigure") and the unit fails every boot. The root is already rw as
+## bootc mounts it, so the service has nothing to do on this base: mask it.
+RUN ln -sf /dev/null /usr/lib/systemd/system/systemd-remount-fs.service
+
 RUN test -f /usr/lib/systemd/system/display-manager.service && \
     test -f /usr/lib/systemd/system/ly@.service && \
     test -x /usr/bin/ly && \
