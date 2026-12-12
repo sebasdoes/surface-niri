@@ -79,6 +79,28 @@ RUN dnf5 install -y toolbox
 ## handoff ordering) is copied in via system_files below. graphical.target
 ## finds it in /usr/lib, no /etc alias involved — rebase-proof.
 
+### --- Hyprland session stack (kambiz/hyprland-stack COPR, fedora-45) ---
+
+## solopasha (Hyprland's documented Fedora COPR) builds rawhide only and has
+## no F45 chroot; kambiz/hyprland-stack tracks the full ecosystem on fc45/44/43
+## (hyprland 0.57.x, aquamarine, lang/utils/cursor/graphics, lock/idle/paper,
+## guiutils, protocols, uwsm). Complements the Niri session; ly offers both.
+## Portals: xdg-desktop-portal-hyprland is not packaged for F45 — use the
+## in-repo wlr portal (screencopy-based) + gtk fallback; grim/slurp for shots.
+RUN dnf config-manager addrepo --from-repofile=https://copr.fedorainfracloud.org/coprs/kambiz/hyprland-stack/repo/fedora-45/kambiz-hyprland-stack-fedora-45.repo
+
+RUN dnf5 install -y \
+    hyprland \
+    hyprland-guiutils \
+    hyprlock \
+    hypridle \
+    hyprpaper \
+    aquamarine \
+    xdg-desktop-portal-wlr \
+    grim \
+    slurp \
+  && test -f /usr/share/wayland-sessions/hyprland.desktop
+
 ### --- image files (copy last, wins over upstream) ---
 
 COPY --from=ctx / /
