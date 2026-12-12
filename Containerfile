@@ -43,26 +43,29 @@ RUN if ! grep -q '^PLATFORM_ID=' /usr/lib/os-release 2>/dev/null; then \
       echo "PLATFORM_ID=\"platform:f${VERSION_ID:-45}\"" >> /usr/lib/os-release; \
     fi
 
+### --- DankMaterialShell: one shell for both sessions ---
+
+## DMS (official Fedora package) replaces waybar, fuzzel, mako/dunst, kanshi,
+## cliphist, mate-polkit, hyprlock/hypridle/hyprpaper with a single shell
+## providing bar, launcher, notifications, clipboard history, polkit agent,
+## lock screen, idle and wallpaper handling — niri and Hyprland first-class.
+## quickshell/matugen pull in as dependencies.
+RUN dnf5 install -y DankMaterialShell \
+  && test -x /usr/bin/dms
+
 ### --- Niri session stack (all official Fedora 45 packages) ---
 
 RUN dnf5 install -y \
     niri \
     ly \
-    waybar \
-    fuzzel \
     foot \
     foot-terminfo \
     alacritty \
-    mako \
-    dunst \
-    kanshi \
     brightnessctl \
     playerctl \
     pamixer \
     wl-clipboard \
-    cliphist \
     xwayland-satellite \
-    mate-polkit \
     gnome-keyring \
     xdg-user-dirs \
     zsh
@@ -89,12 +92,10 @@ RUN dnf5 install -y toolbox
 ## in-repo wlr portal (screencopy-based) + gtk fallback; grim/slurp for shots.
 RUN dnf config-manager addrepo --from-repofile=https://copr.fedorainfracloud.org/coprs/kambiz/hyprland-stack/repo/fedora-45/kambiz-hyprland-stack-fedora-45.repo
 
+## Lock/idle/wallpaper come from DankMaterialShell; no hyprlock/hypridle/paper.
 RUN dnf5 install -y \
     hyprland \
     hyprland-guiutils \
-    hyprlock \
-    hypridle \
-    hyprpaper \
     aquamarine \
     xdg-desktop-portal-wlr \
     grim \

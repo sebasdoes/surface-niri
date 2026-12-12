@@ -5,9 +5,12 @@ Fedora 45 base, linux-surface kernel, Niri as primary session, `ly` greeter,
 
 Design principles:
 
-1. **Everything from official Fedora 45 repos or the official linux-surface repo.**
-   No COPRs. Niri, waybar, foot, mako, kanshi, brightnessctl, playerctl,
-   xwayland-satellite, mate-polkit, ly — all mainline F45 packages.
+1. **Official Fedora 45 packages wherever they exist.** Niri, ly, foot,
+   DankMaterialShell (bar/launcher/notifications/lock/idle/wallpaper for both
+   sessions), xdg-desktop-portal-wlr, grim/slurp — all mainline F45.
+   One deliberate exception: the Hyprland stack itself, from the
+   kambiz/hyprland-stack COPR (Fedora doesn't package Hyprland; solopasha,
+   Hyprland's documented COPR, builds rawhide only and has no F45 chroot).
 2. **Plasma stays as a fallback session.** The base is Kinoite, so `ly` offers
    both `Niri` and `Plasma (Wayland)` sessions. If the compositor misbehaves,
    pick Plasma at the greeter and fix things. Costs disk, buys resilience.
@@ -92,6 +95,24 @@ The image keeps `iptsd` (touch/pen), `libwacom-surface`, `surface-dtx-daemon`.
 toolbox create
 toolbox enter
 ```
+
+## DankMaterialShell wiring
+
+DMS (`/usr/bin/dms`, official Fedora package) is the shell for **both**
+sessions. Start it once per session:
+
+- **Niri** (`~/.config/niri/config.kdl`):
+  replace `spawn-at-startup "waybar"` with
+  `spawn-at-startup "dms" "run"`
+  and point the launcher bind at the spotlight:
+  `Mod+D { spawn "dms" "ipc" "call" "spotlight" "toggle"; }`
+- **Hyprland** (`~/.config/hypr/hyprland.conf`):
+  `exec-once = dms run`
+  launcher: `bind = SUPER, D, exec, dms ipc call spotlight toggle`
+
+Full CLI/IPC reference: <https://duxlabs.dev/docs/dms/keybinds-ipc>
+Everything else (bar, notifications, lock screen, polkit, wallpaper, clipboard
+history) is configured in DMS's built-in settings GUI.
 
 ## CI
 
