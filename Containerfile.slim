@@ -120,6 +120,12 @@ RUN dnf5 remove -y \
     coreos-installer* afterburn* zincati* \
   || true
 
+### --- graphical default: coreos ships default.target -> multi-user (headless),
+### which leaves bootc deployments without the greeter chain. Point it at the
+### graphical chain so ly starts; the host-side equivalent is
+### `systemctl set-default graphical.target`.
+RUN ln -sf graphical.target /usr/lib/systemd/system/default.target
+
 ### --- image files (portals, ly display-manager unit) ---
 
 COPY --from=ctx / /
@@ -133,6 +139,7 @@ RUN test -f /usr/lib/systemd/system/display-manager.service && \
     test -x /usr/bin/bootc && \
     test -f /usr/share/wayland-sessions/hyprland.desktop && \
     test -f /usr/share/wayland-sessions/niri.desktop && \
+    test "$(readlink -f /usr/lib/systemd/system/default.target)" = "/usr/lib/systemd/system/graphical.target" && \
     mkdir -p /var/lib/ly
 
 RUN rm -rf /var/cache/* /var/log/* /tmp/* 2>/dev/null || true
