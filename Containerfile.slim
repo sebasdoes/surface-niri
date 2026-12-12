@@ -1,0 +1,148 @@
+# surface-niri SLIM: no desktop baseware at all.
+# Base: fedora-coreos F45 (bootable bootc base: kernel, systemd, NetworkManager,
+# udev — zero desktop, zero KDE). Everything desktop-level is explicitly ours.
+#
+# Pinned to the F45 coreos line deliberately: `stable` will move to 46 and we
+# bump when WE decide. See README.
+
+ARG BASE_IMAGE=quay.io/fedora/fedora-coreos:45.20261212.20.1
+FROM scratch AS ctx
+COPY system_files /
+
+FROM ${BASE_IMAGE}
+ARG BASE_IMAGE=quay.io/fedora/fedora-coreos:45.20261212.20.1
+
+### --- dnf5 + bootc sanity (coreos container should ship both; assert) ---
+
+RUN command -v dnf5 || dnf install -y dnf5
+RUN test -x /usr/bin/bootc || dnf install -y bootc
+
+### --- linux-surface kernel stack (same cascade as kinoite build) ---
+
+## coreos dnf5 lacks the config-manager plugin — drop the repo file directly
+## (self-contained: gpgkey embedded as URL; keyring kept for parity with kinoite build)
+RUN mkdir -p /usr/share/keyrings && \
+    curl -fsSL https://raw.githubusercontent.com/linux-surface/linux-surface/master/pkg/keys/surface.asc \
+    | gpg --dearmor -o /usr/share/keyrings/linux-surface.gpg
+
+RUN curl -fsSL -o /etc/yum.repos.d/linux-surface.repo \
+    https://pkg.surfacelinux.com/fedora/linux-surface.repo
+
+RUN dnf5 install -y --allowerasing \
+    kernel-surface \
+    iptsd \
+    libwacom-surface \
+    libwacom-surface-data \
+    surface-control \
+    surface-dtx-daemon
+
+## Remove coreos/stock kernel; bootc needs exactly one kernel in /usr/lib/modules
+RUN dnf5 remove -y --setopt=protected_packages= \
+    kernel kernel-core kernel-modules kernel-modules-extra kernel-devel kernel-devel-matched && \
+    for d in /usr/lib/modules/*/; do \
+      if [[ ! "$d" =~ surface ]]; then rm -rf "$d"; fi; \
+    done && \
+    test "$(ls -1 /usr/lib/modules/ | wc -l)" -eq 1 && \
+    rpm -q kernel-surface
+
+## PLATFORM_ID for bootc tooling
+RUN if ! grep -q '^PLATFORM_ID=' /usr/lib/os-release 2>/dev/null; then \
+      . /usr/lib/os-release; \
+      echo "PLATFORM_ID=\"platform:f${VERSION_ID:-45}\"" >> /usr/lib/os-release; \
+    fi
+
+### --- graphics + gui runtime (what kinoite used to provide for free) ---
+
+RUN dnf5 install -y \
+    mesa-dri-drivers \
+    mesa-libEGL \
+    mesa-vulkan-drivers \
+    fontconfig \
+    dejavu-sans-fonts \
+    dejavu-sans-mono-fonts \
+    dejavu-serif-fonts \
+    kbd \
+    terminus-fonts-console \
+    polkit \
+    flatpak \
+    NetworkManager-wifi \
+    sudo \
+    gnupg2 \
+    curl
+
+## NOTE: no plymouth — text boot straight to ly on tty1. Boot is silent, then greeter.
+
+### --- DankMaterialShell (one shell, niri + hyprland) ---
+
+RUN dnf5 install -y DankMaterialShell \
+  && test -x /usr/bin/dms
+
+### --- Hyprland session (kambiz/hyprland-stack COPR, fc45) ---
+
+RUN curl -fsSL -o /etc/yum.repos.d/_copr_kambiz-hyprland-stack.repo \
+    https://copr.fedorainfracloud.org/coprs/kambiz/hyprland-stack/repo/fedora-45/kambiz-hyprland-stack-fedora-45.repo
+
+RUN dnf5 install -y \
+    hyprland \
+    hyprland-guiutils \
+    aquamarine \
+    xdg-desktop-portal-wlr \
+    xdg-desktop-portal-gtk \
+    grim \
+    slurp \
+  && test -f /usr/share/wayland-sessions/hyprland.desktop
+
+### --- Niri session (fallback, kept) ---
+
+RUN dnf5 install -y \
+    niri \
+    ly \
+    foot \
+    foot-terminfo \
+    alacritty \
+    brightnessctl \
+    playerctl \
+    pamixer \
+    wl-clipboard \
+    xwayland-satellite \
+    gnome-keyring \
+    xdg-user-dirs \
+    zsh
+
+### --- toolbox instead of distrobox ---
+
+RUN dnf5 remove -y distrobox || true
+RUN dnf5 install -y toolbox
+
+### --- trim coreos fat (keep podman: toolbox needs it; bootc must survive) ---
+
+RUN dnf5 remove -y \
+    coreos-installer* afterburn* zincati* \
+  || true
+
+### --- image files (portals, ly display-manager unit) ---
+
+COPY --from=ctx / /
+
+### --- asserts + housekeeping ---
+
+RUN test -f /usr/lib/systemd/system/display-manager.service && \
+    test -f /usr/lib/systemd/system/ly@.service && \
+    test -x /usr/bin/ly && \
+    test -x /usr/bin/dms && \
+    test -x /usr/bin/bootc && \
+    test -f /usr/share/wayland-sessions/hyprland.desktop && \
+    test -f /usr/share/wayland-sessions/niri.desktop && \
+    mkdir -p /var/lib/ly
+
+RUN rm -rf /var/cache/* /var/log/* /tmp/* 2>/dev/null || true
+
+## Metadata
+RUN mkdir -p /etc/surface-niri && \
+    SURFACE_KERNEL="$(rpm -q kernel-surface --qf '%{VERSION}-%{RELEASE}' 2>/dev/null || echo unknown)" && \
+    . /usr/lib/os-release 2>/dev/null; \
+    printf 'IMAGE=surface-niri-slim\nFEDORA=%s\nSURFACE_KERNEL=%s\nBASE=%s\n' \
+      "${VERSION_ID:-45}" "$SURFACE_KERNEL" "${BASE_IMAGE}" \
+      > /etc/surface-niri/release-info
+
+RUN /usr/bin/systemctl preset-all 2>/dev/null || true
