@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 source /root/.hermes/.env
-run=48969472730
+run=48970170343
 for i in $(seq 1 60); do
   status=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" \
     "https://api.github.com/repos/sebasdoes/surface-niri/actions/runs/$run" \

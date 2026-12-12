@@ -71,14 +71,12 @@ RUN dnf5 install -y \
 RUN dnf5 remove -y distrobox || true
 RUN dnf5 install -y toolbox
 
-### --- Greeter: ly (TUI, getty-style template unit) on tty2 ---
+### --- Greeter: ly via a real display-manager.service (shipped in system_files) ---
 
-## ly 1.5 on Fedora ships ly@.service (no plain ly.service, no display-manager
-## alias). Enablement lives in /usr (inside the bootc image), so it survives
-## rebases — unlike /etc symlinks.
-RUN test -f /usr/lib/systemd/system/ly@.service && \
-    mkdir -p /usr/lib/systemd/system/multi-user.target.wants && \
-    ln -sf ../ly@.service /usr/lib/systemd/system/multi-user.target.wants/ly@tty2.service
+## ly 1.5 Fedora packaging ships only ly@.service templates; a custom
+## display-manager.service (adapting the ly@ unit body to tty1 with plymouth
+## handoff ordering) is copied in via system_files below. graphical.target
+## finds it in /usr/lib, no /etc alias involved — rebase-proof.
 
 ### --- image files (copy last, wins over upstream) ---
 
@@ -87,6 +85,9 @@ COPY --from=ctx / /
 ### --- housekeeping ---
 
 RUN rm -rf /var/cache/* /var/log/* /tmp/* 2>/dev/null || true
+RUN test -f /usr/lib/systemd/system/display-manager.service && \
+    test -f /usr/lib/systemd/system/ly@.service && \
+    test -x /usr/bin/ly
 
 ## Metadata for the deployment info screen
 RUN mkdir -p /etc/surface-niri && \

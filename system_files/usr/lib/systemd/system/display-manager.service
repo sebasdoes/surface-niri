@@ -1,0 +1,28 @@
+# Fedora's graphical.target explicitly Wants=display-manager.service; ly 1.5
+# ships only getty-style template units (ly@.service), so we adapt its body
+# onto a fixed display-manager unit on tty1 — including the plymouth handoff
+# ordering (After=plymouth-quit) so the splash is replaced, not skipped past.
+
+[Unit]
+Description=Ly TUI display manager (tty1)
+Documentation=man:ly(1)
+After=systemd-user-sessions.service plymouth-quit-wait.service getty@tty1.service
+Conflicts=getty@tty1.service kmsconvt@tty1.service ly-kmsconvt@tty1.service
+
+[Service]
+ExecStart=/usr/bin/agetty -nl /usr/bin/ly tty1 ${TERM}
+Type=idle
+Restart=always
+RestartSec=0
+UtmpIdentifier=tty1
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+
+[Install]
+WantedBy=graphical.target

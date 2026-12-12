@@ -24,19 +24,17 @@ sudo bootc switch ghcr.io/sebasdoes/surface-niri:latest
 ```
 
 Reboot. On first boot of the new deployment the stale display-manager alias in
-`/etc` (persistent across rebases!) from the previous image can wedge
-graphical.target. Remove it once, from a TTY (Ctrl+Alt+F3):
+`/etc` (persistent across rebases!) from the previous image shadows the image's
+own `display-manager.service` unit — remove it once, from a TTY (Ctrl+Alt+F3):
 
 ```bash
 sudo rm -f /etc/systemd/system/display-manager.service
+sudo systemctl daemon-reload
+sudo systemctl restart display-manager.service
 ```
 
-`ly@tty2.service` is enabled inside the image (`/usr/lib/systemd/system/multi-user.target.wants/`),
-so after the alias removal `ly` comes up on tty2. Verify then:
-
-```bash
-systemctl status ly@tty2.service
-```
+The image ships its own `display-manager.service` (ly on tty1, plymouth-ordered),
+found via /usr/lib — no alias needed after that one cleanup.
 
 If the old user's config collides with the new session (as happened on the
 bazzite GNOME→KDE rebase), test with a throwaway user before touching configs:
