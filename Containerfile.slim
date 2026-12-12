@@ -114,10 +114,12 @@ RUN dnf5 install -y \
 RUN dnf5 remove -y distrobox || true
 RUN dnf5 install -y toolbox
 
-### --- trim coreos fat (keep podman: toolbox needs it; bootc must survive) ---
+### --- trim coreos fat (keep podman: toolbox needs it; keep afterburn:
+### graphical.target/multi-user.target Want afterburn-sshkeys.target and the
+### boot transaction fails hard when it's missing — verified in VM) ---
 
 RUN dnf5 remove -y \
-    coreos-installer* afterburn* zincati* \
+    coreos-installer* zincati* \
   || true
 
 ### --- graphical default: coreos ships default.target -> multi-user (headless),
@@ -129,6 +131,24 @@ RUN ln -sf graphical.target /usr/lib/systemd/system/default.target
 ### --- image files (portals, ly display-manager unit) ---
 
 COPY --from=ctx / /
+
+### --- CRITICAL: coreos dracut config is hostile for container builds:
+### hostonly="yes" → 93 modules, ZERO storage drivers (no nvme → laptop hangs
+### forever in initqueue); its module set needs trimmed packages (afterburn,
+### rdcore); it even tries to install /root. Bypass the coreos conf entirely:
+### generate from a fully-owned config providing base systemd-initrd + the
+### ostree/bootc modules the deployment's kernel arguments require.
+
+RUN mkdir -p /etc/dracut-slim.conf.d && \
+    printf 'hostonly=no\nhostonly_cmdline="no"\ndracutmodules+=" base kernel-modules systemd systemd-initrd dracut-systemd ostree bootc "\n' \
+      > /etc/dracut-slim.conf.d/50-slim.conf && \
+    kver=$(ls /usr/lib/modules/ | grep -E 'surface') && \
+    dracut --conf /dev/null --confdir /etc/dracut-slim.conf.d \
+      -f "/usr/lib/modules/$kver/initramfs.img" && \
+    echo "ko files: $(lsinitrd /usr/lib/modules/$kver/initramfs.img | grep -cE '\.ko(\.xz|\.zst)?$')" && \
+    echo "storage drivers: $(lsinitrd /usr/lib/modules/$kver/initramfs.img | grep -oE 'usr/lib/modules/.*/kernel/drivers/(storage|block|nvme)/[^/ ]*/?[^/ ]*(nvme|ahci|virtio)[a-z_]*\.ko[^ ]*' | xargs -n1 basename 2>/dev/null | sort -u | tr '\n' ' ')" && \
+    lsinitrd /usr/lib/modules/$kver/initramfs.img | grep -qE 'nvme[^/]*\.ko' && \
+    test "$(lsinitrd /usr/lib/modules/$kver/initramfs.img | grep -cE '\.ko(\.xz|\.zst)?$')" -ge 300
 
 ### --- asserts + housekeeping ---
 
