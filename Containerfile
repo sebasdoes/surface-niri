@@ -64,7 +64,8 @@ RUN dnf5 install -y \
     xwayland-satellite \
     mate-polkit \
     gnome-keyring \
-    xdg-user-dirs
+    xdg-user-dirs \
+    zsh
 
 ### --- toolbox instead of distrobox ---
 
