@@ -2,7 +2,7 @@ name: build-image
 on:
   push:
     branches: [main]
-    paths: ['Containerfile', 'system_files/**']
+    paths: ['Containerfile', 'system_files/**', '.github/workflows/build-image.yml']
   workflow_dispatch:
   schedule:
     - cron: '0 5 * * 1'
@@ -18,12 +18,16 @@ jobs:
       - name: Free runner disk
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
 
+      - name: Compute dated tag
+        id: date
+        run: echo "tag=$(date +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
       - name: Build image
         id: build
         uses: redhat-actions/buildah-build@v2
         with:
           image: surface-niri
-          tags: latest ${{ github.sha }} $(date +%Y%m%d)
+          tags: latest ${{ github.sha }} ${{ steps.date.outputs.tag }}
           archs: amd64
           containerfiles: |
             ./Containerfile
