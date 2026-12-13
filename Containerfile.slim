@@ -78,10 +78,16 @@ RUN dnf5 install -y \
 
 ## NOTE: no plymouth — text boot straight to ly on tty1. Boot is silent, then greeter.
 
-### --- DankMaterialShell (one shell, niri + hyprland) ---
+### --- DMS 2.x (duxlabs/dms COPR — the project's own official channel; the
+### avengemedia COPRs are deprecated, Fedora's package stays on 1.4.4) ---
+### Note: ly is the greeter everywhere (dux-greeter has no fc45 build).
 
-RUN dnf5 install -y DankMaterialShell \
-  && test -x /usr/bin/dms
+RUN curl -fsSL -o /etc/yum.repos.d/_copr_duxlabs-dms.repo \
+    https://copr.fedorainfracloud.org/coprs/duxlabs/dms/repo/fedora-45/duxlabs-dms-fedora-45.repo
+
+RUN dnf5 install -y dms \
+  && test -x /usr/bin/dms \
+  && rpm -q dms --qf 'DMS_VERSION=%{VERSION}\n' | grep -E '^DMS_VERSION=2\.'
 
 ### --- Hyprland session (kambiz/hyprland-stack COPR, fc45) ---
 
