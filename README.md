@@ -27,6 +27,11 @@ From your current deployment (bazzite-sdx or any bazzite/Aurora/Bluefin):
 sudo bootc switch ghcr.io/sebasdoes/surface-niri:latest
 ```
 
+`:latest` is the slim image (Fedora CoreOS F45 base, Hyprland + niri + ly + DMS
+2.x). It is the default channel and the only one with a weekly cron build.
+The old bulky kinoite variant is deprecated: no schedule, no `latest`, manual
+workflow dispatch only, tags `kinoite-legacy` / `kinoite-YYYYMMDD`.
+
 Reboot. On first boot of the new deployment the stale display-manager alias in
 `/etc` (persistent across rebases!) from the previous image shadows the image's
 own `display-manager.service` unit — remove it once, from a TTY (Ctrl+Alt+F3):

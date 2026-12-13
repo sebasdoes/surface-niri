@@ -1,9 +1,11 @@
-name: build-image-slim
+name: build-image-slim (PRIMARY — slim is the default channel)
 on:
   push:
     branches: [main]
-    paths: ['Containerfile.slim', 'system_files/**']
+    paths: ['Containerfile.slim', 'system_files/**', '.github/workflows/build-image-slim.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * 1'
 permissions:
   contents: read
   packages: write
@@ -25,7 +27,7 @@ jobs:
         uses: redhat-actions/buildah-build@v2
         with:
           image: surface-niri
-          tags: slim slim-${{ steps.date.outputs.tag }} ${{ github.sha }}
+          tags: latest slim slim-${{ steps.date.outputs.tag }} ${{ github.sha }}
           archs: amd64
           containerfiles: |
             ./Containerfile.slim

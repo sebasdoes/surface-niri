@@ -1,11 +1,6 @@
-name: build-image
+name: build-image (DEPRECATED — kinoite fallback, manual dispatch only)
 on:
-  push:
-    branches: [main]
-    paths: ['Containerfile', 'system_files/**', '.github/workflows/build-image.yml']
   workflow_dispatch:
-  schedule:
-    - cron: '0 5 * * 1'
 permissions:
   contents: read
   packages: write
@@ -27,7 +22,7 @@ jobs:
         uses: redhat-actions/buildah-build@v2
         with:
           image: surface-niri
-          tags: latest ${{ github.sha }} ${{ steps.date.outputs.tag }}
+          tags: kinoite-legacy ${{ github.sha }} kinoite-${{ steps.date.outputs.tag }}
           archs: amd64
           containerfiles: |
             ./Containerfile
