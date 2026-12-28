@@ -175,6 +175,13 @@ RUN mkdir -p /etc/dracut-slim.conf.d && \
 ## bootc mounts it, so the service has nothing to do on this base: mask it.
 RUN ln -sf /dev/null /usr/lib/systemd/system/systemd-remount-fs.service
 
+## linux-surface's default-kernel watchdog is GRUB/BLS-era (globs
+## /boot/vmlinuz-*.surface.*, edits grubenv). On a bootc/ostree deployment
+## kernels live under /boot/ostree and bootc owns kernel selection — the
+## script can never succeed and just fails every boot. Mask it.
+RUN ln -sf /dev/null /usr/lib/systemd/system/linux-surface-default-watchdog.path && \
+    ln -sf /dev/null /usr/lib/systemd/system/linux-surface-default-watchdog.service
+
 RUN test -f /usr/lib/systemd/system/display-manager.service && \
     test -f /usr/lib/systemd/system/ly@.service && \
     test -x /usr/bin/ly && \
