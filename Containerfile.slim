@@ -156,7 +156,7 @@ COPY --from=ctx / /
 ### ostree/bootc modules the deployment's kernel arguments require.
 
 RUN mkdir -p /etc/dracut-slim.conf.d && \
-    printf 'hostonly=no\nhostonly_cmdline="no"\ndracutmodules+=" base kernel-modules systemd systemd-initrd dracut-systemd ostree bootc "\n' \
+    printf 'hostonly=no\nhostonly_cmdline="no"\ndracutmodules+=" base kernel-modules systemd systemd-initrd dracut-systemd ostree bootc resume "\n' \
       > /etc/dracut-slim.conf.d/50-slim.conf && \
     kver=$(ls /usr/lib/modules/ | grep -E 'surface') && \
     dracut --conf /dev/null --confdir /etc/dracut-slim.conf.d \
@@ -164,7 +164,8 @@ RUN mkdir -p /etc/dracut-slim.conf.d && \
     echo "ko files: $(lsinitrd /usr/lib/modules/$kver/initramfs.img | grep -cE '\.ko(\.xz|\.zst)?$')" && \
     echo "storage drivers: $(lsinitrd /usr/lib/modules/$kver/initramfs.img | grep -oE 'usr/lib/modules/.*/kernel/drivers/(storage|block|nvme)/[^/ ]*/?[^/ ]*(nvme|ahci|virtio)[a-z_]*\.ko[^ ]*' | xargs -n1 basename 2>/dev/null | sort -u | tr '\n' ' ')" && \
     lsinitrd /usr/lib/modules/$kver/initramfs.img | grep -qE 'nvme[^/]*\.ko' && \
-    test "$(lsinitrd /usr/lib/modules/$kver/initramfs.img | grep -cE '\.ko(\.xz|\.zst)?$')" -ge 300
+    test "$(lsinitrd /usr/lib/modules/$kver/initramfs.img | grep -cE '\.ko(\.xz|\.zst)?$')" -ge 300 && \
+    lsinitrd /usr/lib/modules/$kver/initramfs.img | grep -qE 'systemd-hibernate-resume'
 
 ### --- asserts + housekeeping ---
 
@@ -195,3 +196,19 @@ RUN mkdir -p /etc/surface-niri && \
       > /etc/surface-niri/release-info
 
 RUN /usr/bin/systemctl preset-all 2>/dev/null || true
+
+### --- suspend-then-hibernate: swapfile unit + lid policy + helper ---
+### (drop-ins and helper arrive via system_files; the wants symlink is made
+### AFTER preset-all so presets can't drop it; the swapfile itself is created
+### per-machine with /usr/libexec/hibernate-setup — image ships no swap data)
+
+RUN chmod 0755 /usr/libexec/hibernate-setup && \
+    mkdir -p /usr/lib/systemd/system/swap.target.wants && \
+    ln -sf ../var-swap-swapfile.swap /usr/lib/systemd/system/swap.target.wants/var-swap-swapfile.swap && \
+    test -x /usr/libexec/hibernate-setup && \
+    test -f /usr/lib/systemd/system/var-swap-swapfile.swap && \
+    test -L /usr/lib/systemd/system/swap.target.wants/var-swap-swapfile.swap && \
+    test -f /usr/lib/systemd/sleep.conf.d/50-hibernate.conf && \
+    test -f /usr/lib/systemd/logind.conf.d/50-lid.conf && \
+    grep -q 'HibernateDelaySec=45min' /usr/lib/systemd/sleep.conf.d/50-hibernate.conf && \
+    grep -q 'HandleLidSwitch=suspend-then-hibernate' /usr/lib/systemd/logind.conf.d/50-lid.conf

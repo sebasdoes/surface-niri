@@ -82,6 +82,34 @@ It never affects boot; if it breaks, the screen just doesn't magnify.
 When Niri upstream merges zoom (track niri #1024), drop this tool and switch
 to the built-in `zoom`/`set-zoom-level` bindings.
 
+## Suspend-then-hibernate (high sleep drain fix)
+
+S0ix is fine on this hardware (~0.6 W asleep) — the drain comes from staying in
+suspend for many hours. The image ships suspend-then-hibernate config: lid
+closed on battery → suspend, hibernate after 45 min; on AC → plain suspend.
+One-time per-machine setup (creates a 16 GiB btrfs swapfile at
+`/var/swap/swapfile`, registers `resume=UUID=… resume_offset=…` kargs):
+
+```bash
+sudo /usr/libexec/hibernate-setup
+sudo systemctl reboot
+```
+
+Then verify and test (save your work first):
+
+```bash
+tr ' ' '\n' < /proc/cmdline | grep resume
+swapon --show
+sudo rtcwake -m no -s 60 && sudo systemctl suspend   # must wake by itself
+sudo systemctl hibernate
+```
+
+`resume_offset` is a physical offset — if the swapfile is ever recreated,
+defragmented or `btrfs balance` runs on `/var`, re-run `hibernate-setup` and
+reboot. FCOS swap is unsupported: worst case on failure is a cold boot, not
+data loss. Rollback: `sudo rpm-ostree kargs --delete=resume=UUID=… --delete=resume_offset=…`,
+`swapoff`, delete the file.
+
 ## Power / fan (Surface hardware)
 
 ```bash
@@ -103,8 +131,9 @@ toolbox enter
 
 ## DankMaterialShell wiring
 
-DMS (`/usr/bin/dms`, official Fedora package) is the shell for **both**
-sessions. Start it once per session:
+DMS 2.x (`/usr/bin/dms`, `duxlabs/dms` COPR — the project's own channel, since
+Fedora's package is stuck at 1.4.4) is the shell for **both** sessions. Start
+it once per session:
 
 - **Niri** (`~/.config/niri/config.kdl`):
   replace `spawn-at-startup "waybar"` with
@@ -121,10 +150,13 @@ history) is configured in DMS's built-in settings GUI.
 
 ## CI
 
-Two workflows:
+Three workflows:
 
-- `build-image` — weekly cron + on push: builds the container image, pushes
-  `ghcr.io/sebasdoes/surface-niri:latest` + a dated tag.
+- `build-image-slim` — **primary/default channel**: weekly cron + on push:
+  builds the slim image, pushes `ghcr.io/sebasdoes/surface-niri:latest` + `slim` +
+  dated + run-SHA tags.
+- `build-image` — **deprecated** kinoite fallback, manual dispatch only,
+  tags `kinoite-legacy`/`kinoite-YYYYMMDD`.
 - `build-niri-zoom` — weekly cron + manual: builds the zoom binary in a Rust
   container, refreshes the `zoom-latest` GitHub release.
 

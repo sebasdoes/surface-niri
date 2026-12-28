@@ -1,0 +1,10 @@
+[Unit]
+Description=Hibernation swapfile (/var/swap/swapfile)
+ConditionPathExists=/var/swap/swapfile
+RequiresMountsFor=/var/swap/swapfile
+
+[Swap]
+What=/var/swap/swapfile
+
+[Install]
+WantedBy=swap.target

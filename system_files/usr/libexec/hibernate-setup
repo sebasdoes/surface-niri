@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# One-time per-machine setup of a btrfs swapfile used for hibernation.
+# Idempotent: re-run it if the swapfile is ever recreated (resume_offset
+# changes whenever the file's physical layout changes).
+set -euo pipefail
+
+SWAPFILE=/var/swap/swapfile
+UNIT=var-swap-swapfile.swap
+SIZE=${HIBERNATE_SWAP_SIZE:-16G}
+
+die() { echo "error: $*" >&2; exit 1; }
+
+[[ $(id -u) -eq 0 ]]                        || die "must run as root"
+[[ $(findmnt -no FSTYPE /var) == btrfs ]]  || die "/var is not btrfs"
+
+FS_UUID=$(findmnt -no UUID /var)
+[[ -n $FS_UUID ]] || die "cannot determine the /var filesystem UUID"
+
+# 1. create the swapfile: nocow + preallocated + swap header, single extent
+if [[ ! -f $SWAPFILE ]]; then
+    install -d -m 0700 -- "$(dirname "$SWAPFILE")"
+    chattr +C -- "$(dirname "$SWAPFILE")" || true
+    btrfs filesystem mkswapfile -s "$SIZE" -U clear -- "$SWAPFILE"
+    echo "created $SWAPFILE ($SIZE)"
+else
+    echo "$SWAPFILE exists, keeping it"
+fi
+
+# 2. physical offset of the swapfile, in 4096-byte units (what resume_offset wants)
+OFFSET=$(filefrag -v -- "$SWAPFILE" | awk '$1=="0:" { sub(/\.\.$/, "", $4); print $4; exit }')
+[[ ${OFFSET:-} =~ ^[0-9]+$ ]] || die "could not determine swapfile offset"
+
+# 3. kernel args are per-machine: they must describe THIS swapfile
+rpm-ostree kargs \
+    --append-if-missing="resume=UUID=$FS_UUID" \
+    --append-if-missing="resume_offset=$OFFSET"
+
+# 4. activate now and at boot
+systemctl daemon-reload
+swapon -- "$SWAPFILE" 2>/dev/null || true
+systemctl start -- "$UNIT" 2>/dev/null || true
+swapon --show
+
+cat <<EOF
+
+resume=UUID=$FS_UUID  resume_offset=$OFFSET
+
+Next:
+  sudo systemctl reboot                 # apply the new kernel args
+  tr ' ' '\n' < /proc/cmdline | grep resume
+  sudo rtcwake -m no -s 60 && sudo systemctl suspend   # must wake by itself
+  sudo systemctl hibernate              # real test, save your work first
+EOF
