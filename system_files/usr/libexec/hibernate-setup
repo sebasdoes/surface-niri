@@ -26,14 +26,21 @@ else
     echo "$SWAPFILE exists, keeping it"
 fi
 
-# 2. physical offset of the swapfile, in 4096-byte units (what resume_offset wants)
-OFFSET=$(filefrag -v -- "$SWAPFILE" | awk '$1=="0:" { sub(/\.\.$/, "", $4); print $4; exit }')
+# 2. resume offset: btrfs knows its own answer (page-size aware, validates the
+#    swapfile against kernel rules). filefrag parsing is only a fallback.
+OFFSET=$(btrfs inspect-internal map-swapfile -r -- "$SWAPFILE" 2>/dev/null || true)
+if ! [[ ${OFFSET:-} =~ ^[0-9]+$ ]]; then
+    OFFSET=$(filefrag -v -- "$SWAPFILE" | awk '$1=="0:" { sub(/\.\.$/, "", $4); print $4; exit }')
+fi
 [[ ${OFFSET:-} =~ ^[0-9]+$ ]] || die "could not determine swapfile offset"
+[[ $OFFSET != 0 ]] || die "computed resume_offset is 0 — refusing to set it (rerun after checking the swapfile)"
 
-# 3. kernel args are per-machine: they must describe THIS swapfile
-rpm-ostree kargs \
-    --append-if-missing="resume=UUID=$FS_UUID" \
-    --append-if-missing="resume_offset=$OFFSET"
+# 3. kernel args are per-machine: they must describe THIS swapfile.
+#    --replace updates a previously-set (possibly wrong) offset.
+rpm-ostree kargs --append-if-missing="resume=UUID=$FS_UUID"
+if ! rpm-ostree kargs --replace="resume_offset=$OFFSET"; then
+    rpm-ostree kargs --append-if-missing="resume_offset=$OFFSET"
+fi
 
 # 4. activate now and at boot
 systemctl daemon-reload
