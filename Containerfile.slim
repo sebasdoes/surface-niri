@@ -206,6 +206,21 @@ RUN mkdir -p /etc/surface-niri && \
       "${VERSION_ID:-45}" "$SURFACE_KERNEL" "${BASE_IMAGE}" \
       > /etc/surface-niri/release-info
 
+### --- GRUB: no menu on boot (hibernate resume included). bootupd's static
+### template ships timeout_style=menu + timeout=1; hidden+0 boots the default
+### entry instantly. bootloader-update.service (bootupctl update) re-syncs
+### /boot/grub2/grub.cfg from this template on EVERY boot, so the change must
+### live here — a host-side edit of grub.cfg would be reverted next boot.
+### Cost: no interactive menu at boot; use `bootc rollback` (running system)
+### or set a one-time menu: grub2-editenv /boot/grub2/grubenv set
+### menu_show_once_timeout=10 (configs.d/14_menu_show_once.cfg honours it).
+
+RUN sed -i -e 's/^set timeout_style=menu$/set timeout_style=hidden/' \
+           -e 's/^set timeout=1$/set timeout=0/' \
+           /usr/lib/bootupd/grub2-static/grub-static-pre.cfg && \
+    grep -q '^set timeout_style=hidden' /usr/lib/bootupd/grub2-static/grub-static-pre.cfg && \
+    grep -q '^set timeout=0' /usr/lib/bootupd/grub2-static/grub-static-pre.cfg
+
 RUN /usr/bin/systemctl preset-all 2>/dev/null || true
 
 ### --- suspend-then-hibernate: swapfile unit + lid policy + helper ---
