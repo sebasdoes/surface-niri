@@ -26,6 +26,18 @@ else
     echo "$SWAPFILE exists, keeping it"
 fi
 
+# 1b. SELinux: systemd-logind validates the hibernate location by reading the
+#     swapfile; files under /var are var_t, and the policy denies logind that
+#     (AVC "denied { read } file swapfile", surfacing as "Call to Hibernate
+#     failed: Access denied"). Label it swapfile_t, permanently.
+if command -v semanage >/dev/null 2>&1; then
+    semanage fcontext -a -t swapfile_t '/var/swap(/.*)?' 2>/dev/null || \
+        semanage fcontext -m -t swapfile_t '/var/swap(/.*)?' 2>/dev/null || true
+    restorecon -RF -- "$(dirname "$SWAPFILE")" 2>/dev/null || true
+fi
+chcon -t swapfile_t -- "$SWAPFILE" 2>/dev/null || true
+echo "selinux context: $(ls -Z -- "$SWAPFILE" 2>/dev/null || true)"
+
 # 2. resume offset: btrfs knows its own answer (page-size aware, validates the
 #    swapfile against kernel rules). filefrag parsing is only a fallback.
 OFFSET=$(btrfs inspect-internal map-swapfile -r -- "$SWAPFILE" 2>/dev/null || true)
