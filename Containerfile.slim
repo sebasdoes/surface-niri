@@ -5,12 +5,12 @@
 # Pinned to the F45 coreos line deliberately: `stable` will move to 46 and we
 # bump when WE decide. See README.
 
-ARG BASE_IMAGE=quay.io/fedora/fedora-coreos:45.20261212.20.1
+ARG BASE_IMAGE=quay.io/fedora/fedora-coreos:45.20261226.20.1
 FROM scratch AS ctx
 COPY system_files /
 
 FROM ${BASE_IMAGE}
-ARG BASE_IMAGE=quay.io/fedora/fedora-coreos:45.20261212.20.1
+ARG BASE_IMAGE=quay.io/fedora/fedora-coreos:45.20261226.20.1
 
 ### --- dnf5 + bootc sanity (coreos container should ship both; assert) ---
 
