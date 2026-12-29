@@ -86,7 +86,8 @@ to the built-in `zoom`/`set-zoom-level` bindings.
 
 S0ix is fine on this hardware (~0.6 W asleep) — the drain comes from staying in
 suspend for many hours. The image ships suspend-then-hibernate config: lid
-closed on battery → suspend, hibernate after 45 min; on AC → plain suspend.
+closed on battery → suspend, hibernate after 45 min; lid closed on AC also
+suspend-then-hibernate (same 45 min).
 One-time per-machine setup (creates a 16 GiB btrfs swapfile at
 `/var/swap/swapfile`, registers `resume=UUID=… resume_offset=…` kargs):
 

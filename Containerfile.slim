@@ -222,4 +222,5 @@ RUN chmod 0755 /usr/libexec/hibernate-setup && \
     test -f /usr/lib/systemd/sleep.conf.d/50-hibernate.conf && \
     test -f /usr/lib/systemd/logind.conf.d/50-lid.conf && \
     grep -q 'HibernateDelaySec=45min' /usr/lib/systemd/sleep.conf.d/50-hibernate.conf && \
+    grep -q 'HandleLidSwitchExternalPower=suspend-then-hibernate' /usr/lib/systemd/logind.conf.d/50-lid.conf && \
     grep -q 'HandleLidSwitch=suspend-then-hibernate' /usr/lib/systemd/logind.conf.d/50-lid.conf
