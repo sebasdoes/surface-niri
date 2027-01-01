@@ -146,8 +146,7 @@ RUN dnf5 install -y \
     fcitx5-configtool \
   && rpm -q fcitx5-mozc fcitx5-gtk3 fcitx5-gtk4 fcitx5-qt-qt6gui fcitx5-configtool \
   && test -x /usr/libexec/fcitx5-mozc/mozc_server \
-  && test -x /usr/libexec/fcitx5-mozc/mozc_tool \
-  && test -f /usr/lib/environment.d/90-fcitx5.conf
+  && test -x /usr/libexec/fcitx5-mozc/mozc_tool
 
 ### --- toolbox instead of distrobox ---
 
@@ -171,6 +170,10 @@ RUN ln -sf graphical.target /usr/lib/systemd/system/default.target
 ### --- image files (portals, ly display-manager unit) ---
 
 COPY --from=ctx / /
+
+## ctx files asserted AFTER the COPY (they don't exist before it — build 5f73d71
+## failed exactly this way)
+RUN test -f /usr/lib/environment.d/90-fcitx5.conf
 
 ### --- CRITICAL: coreos dracut config is hostile for container builds:
 ### hostonly="yes" → 93 modules, ZERO storage drivers (no nvme → laptop hangs
