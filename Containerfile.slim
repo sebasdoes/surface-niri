@@ -131,6 +131,24 @@ RUN dnf5 install -y \
     gvfs-fuse \
     gvfs-smb
 
+### --- Japanese input: fcitx5 + Mozc (Wayland-native input-method-v2) ---
+### env via environment.d (XMODIFIERS only — no GTK_IM_MODULE/QT_IM_MODULE:
+### Wayland apps use text-input; those vars cause double-preedit).
+### Caps-Lock-as-toggle lives in user config (~/.config/fcitx5/config), not here.
+
+RUN dnf5 install -y \
+    fcitx5 \
+    fcitx5-mozc \
+    fcitx5-gtk \
+    fcitx5-gtk3 \
+    fcitx5-gtk4 \
+    fcitx5-qt \
+    fcitx5-configtool \
+  && rpm -q fcitx5-mozc fcitx5-gtk3 fcitx5-gtk4 fcitx5-qt-qt6gui fcitx5-configtool \
+  && test -x /usr/libexec/fcitx5-mozc/mozc_server \
+  && test -x /usr/libexec/fcitx5-mozc/mozc_tool \
+  && test -f /usr/lib/environment.d/90-fcitx5.conf
+
 ### --- toolbox instead of distrobox ---
 
 RUN dnf5 remove -y distrobox || true
